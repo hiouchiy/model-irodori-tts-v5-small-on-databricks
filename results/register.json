@@ -1,0 +1,30 @@
+{
+ "started_at": "2026-12-10T14:39:56+09:00",
+ "uc_model": "<catalog>.<schema>.irodori_tts_v5_small",
+ "registered": {
+  "uc_model": "<catalog>.<schema>.irodori_tts_v5_small",
+  "version": "1"
+ },
+ "offline_check": {
+  "latency_sec": 1.45,
+  "audio_sec": 2.72,
+  "ok": true,
+  "messages": "[\"info: speaker conditioning is disabled for this checkpoint or request; ignoring cfg_scale_speaker.\", \"info: predicted duration frames=67.6, scale=1.000, using_frames=68 (2.720s).\"]"
+ },
+ "bundled_revisions": {
+  "Aratako/Irodori-TTS-v5-Small": "3cb234a8a617ae9acfbb96daf86580800ba4e482",
+  "Aratako/Semantic-DACVAE-Japanese-32dim": "47376ee24834d7a05a48ebabfe3cde29b3c5e214",
+  "sony/silentcipher": "a1c4d021905e0dc5b24be5f68db5fc4dba410ee1"
+ },
+ "errors": [],
+ "mlflow": "3.13.0",
+ "databricks_sdk": "0.122.0",
+ "bundle_download_sec": 14.6,
+ "warm_load_offline_sec": 24.1,
+ "bundle_bytes": 5254649954,
+ "log_model_sec": 159.0,
+ "register_sec": 1220.8,
+ "finished_at": "2026-12-10T15:08:40+09:00",
+ "air_run_id": "783091588338887",
+ "environment": "databricks_ai_v6"
+}

@@ -1,0 +1,59 @@
+{
+ "status": "FAIL",
+ "method": "MLflow PyFunc (models-from-code) + env_pack (databricks_model_serving, install_dependencies=False)",
+ "workload_type": "GPU_MEDIUM",
+ "workload_size": "Small",
+ "scale_to_zero_enabled": true,
+ "weights": "bundled as artifact hf_cache (~5.25 GB, pinned revisions), loaded with HF_HUB_OFFLINE=1",
+ "failure_summary": "Every attempt ended DEPLOYMENT_ABORTED: 'served entity creation aborted because the resource did not become available in time'. The GPU was never provisioned and the model server never started (replica logs: 'No logs available from replica'). The model itself loaded and synthesized offline in a clean process before registration.",
+ "attempts": [
+  {
+   "attempt": 1,
+   "uc_model_version": "1",
+   "logged_in": "databricks_ai_v6 (air run 783091588338887)",
+   "created_at": "2026-12-10T15:09+09:00",
+   "result": "UPDATE_FAILED / DEPLOYMENT_ABORTED after 62.3 min",
+   "states_seen": [
+    "Uploading model artifacts",
+    "Provisioning resources for served entities."
+   ],
+   "endpoint_deleted": true,
+   "deleted_by": "this run (serving/cleanup.py, confirmed 404)"
+  },
+  {
+   "attempt": 2,
+   "uc_model_version": "1",
+   "logged_in": "databricks_ai_v6",
+   "note": "retry of the same model after attempt 1 (resource timeout looked like capacity)",
+   "result": "UPDATE_FAILED / DEPLOYMENT_ABORTED (same message)",
+   "endpoint_deleted": true,
+   "deleted_by": "workflow coordinator, confirmed gone 2026-12-10T19:14+09:00"
+  },
+  {
+   "attempt": 3,
+   "uc_model_version": "2",
+   "logged_in": "environment 4 + torch 2.10.0+cu128 (fallback, air run 589582970001359)",
+   "note": "single documented fallback: separate endpoint name",
+   "result": "UPDATE_FAILED / DEPLOYMENT_ABORTED (same message)",
+   "endpoint_deleted": true,
+   "deleted_by": "workflow coordinator, confirmed gone 2026-12-10T19:14+09:00"
+  }
+ ],
+ "pre_registration_offline_check": {
+  "databricks_ai_v6": {
+   "ok": true,
+   "latency_sec": 1.45,
+   "audio_sec": 2.72
+  },
+  "environment_4": {
+   "ok": true,
+   "latency_sec": 1.42,
+   "audio_sec": 2.72
+  }
+ },
+ "same_day_context": "Another model's verification in the same workspace on the same day (Nanbeige4.3-3B) hit the same GPU_MEDIUM provisioning failure.",
+ "tests": [],
+ "metrics": {},
+ "endpoint_deleted": true,
+ "finished_at": "2026-12-10T19:16:16+09:00"
+}

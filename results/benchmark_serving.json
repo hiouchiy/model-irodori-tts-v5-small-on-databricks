@@ -1,0 +1,14 @@
+{
+ "status": "NOT_RUN",
+ "reason": "no endpoint became READY (GPU_MEDIUM provisioning aborted on all 3 attempts); see results/serving.json",
+ "planned_conditions": {
+  "texts": 12,
+  "concurrency": [
+   1,
+   4,
+   16
+  ],
+  "mode": "N client threads, 1 request each"
+ },
+ "levels": []
+}

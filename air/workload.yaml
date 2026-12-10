@@ -1,0 +1,27 @@
+# Irodori-TTS-v5-Small on Databricks AI Runtime (serverless GPU, A10 x1): smoke tests, ASR round-trip, benchmark.
+# Run from the repo root:
+#   databricks air run -f air/workload.yaml --watch -p <profile> \
+#     --override env_variables.RESULTS_DIR=/Volumes/<catalog>/<schema>/<volume>/irodori_tts_v5/ai_runtime
+experiment_name: irodori-tts-v5-small-verify
+compute:
+  num_accelerators: 1
+  accelerator_type: GPU_1xA10
+environment:
+  version: databricks_ai_v6   # Databricks AI environment v6 (pinned explicitly; omitting it selects Standard)
+code_source:
+  root_path: ..
+  include_paths: [air/infer.py, common/core.py, common/cases.py, common/install.sh]
+command: |
+  set -euo pipefail
+  echo "ENVIRONMENT=databricks_ai_v6"
+  pip list 2>/dev/null | grep -iE '^(torch|torchaudio|transformers|sentencepiece|mlflow|mlflow-skinny|databricks-sdk|protobuf|soundfile|librosa|numpy) ' | sed 's/^/AI v6 preinstalled: /' || true
+  nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
+  bash "$CODE_SOURCE_PATH/common/install.sh"
+  python "$CODE_SOURCE_PATH/air/infer.py"
+env_variables:
+  HF_HUB_ENABLE_HF_TRANSFER: "0"   # the image presets 1 without hf_transfer installed
+  HF_XET_HIGH_PERFORMANCE: "1"
+  PRECISION: "fp32"
+  RESULTS_DIR: ""
+max_retries: 0
+timeout_minutes: 90

@@ -1,0 +1,23 @@
+# FALLBACK registration from environment 4 (torch 2.10 / cu128), used only because the AI v6-logged model did not start.
+#   databricks air run -f air/register.yaml --watch -p <profile> \
+#     --override env_variables.UC_MODEL=<catalog>.<schema>.irodori_tts_v5_small
+experiment_name: irodori-tts-v5-small-register-env4
+compute:
+  num_accelerators: 1
+  accelerator_type: GPU_1xA10
+environment:
+  version: "4"   # FALLBACK: the AI v6-logged model did not start on Serving (see docs/VERIFICATION_REPORT.md)
+code_source:
+  root_path: ..
+  include_paths: [air/register.py, common/core.py, common/install_env4.sh, serving/irodori_pyfunc.py]
+command: |
+  set -euo pipefail
+  bash "$CODE_SOURCE_PATH/common/install_env4.sh"
+  python -c "import mlflow, databricks.sdk as s; print('mlflow', mlflow.__version__, 'sdk', s.version.__version__)"
+  python "$CODE_SOURCE_PATH/air/register.py"
+env_variables:
+  HF_HUB_ENABLE_HF_TRANSFER: "0"
+  UC_MODEL: ""
+  RESULTS_DIR: ""
+max_retries: 0
+timeout_minutes: 90   # bundling ~5.2 GB of weights into the artifacts takes most of it

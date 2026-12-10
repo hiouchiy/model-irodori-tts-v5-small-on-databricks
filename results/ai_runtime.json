@@ -1,0 +1,118 @@
+{
+ "model_id": "Aratako/Irodori-TTS-v5-Small",
+ "revision": "3cb234a8a617ae9acfbb96daf86580800ba4e482",
+ "upstream_sha": "8761685dfca6fa5fd56a4f1db0316f8254a4ee6a",
+ "started_at": "2026-12-10T14:36:44+09:00",
+ "environment": "databricks_ai_v6",
+ "gpu": "NVIDIA A10G, 23028 MiB, 595.91.07",
+ "status": "PASS",
+ "tests": [
+  {
+   "name": "voice_design_ja",
+   "passed": true,
+   "audio_sec": 5.52,
+   "latency_sec": 1.587,
+   "rtf": 0.2875,
+   "asr": "本日は、新しいデータ基盤の導入について説明します。",
+   "cer": 0.0,
+   "error": null,
+   "sample_rate": 48000
+  },
+  {
+   "name": "style_and_tags",
+   "passed": true,
+   "audio_sec": 4.16,
+   "latency_sec": 1.361,
+   "rtf": 0.3272,
+   "asr": "おはようございます。今日はとてもいい天気ですね。",
+   "cer": 0.0,
+   "error": null,
+   "sample_rate": 48000
+  },
+  {
+   "name": "english_caption",
+   "passed": true,
+   "audio_sec": 4.44,
+   "latency_sec": 1.469,
+   "rtf": 0.3309,
+   "asr": "手続きは以上です。何かあれば、いつでも聞いてください。",
+   "cer": 0.0,
+   "error": null,
+   "sample_rate": 48000
+  },
+  {
+   "name": "voice_clone",
+   "passed": true,
+   "audio_sec": 4.84,
+   "latency_sec": 1.463,
+   "rtf": 0.3023,
+   "asr": "参照音声と同じ声で別の文章を読み上げます",
+   "cer": 0.0,
+   "error": null,
+   "sample_rate": 48000
+  },
+  {
+   "name": "continuation",
+   "passed": true,
+   "audio_sec": 2.96,
+   "latency_sec": 1.381,
+   "rtf": 0.4666,
+   "asr": "まずは現在の課題から見ていきましょう",
+   "cer": 0.0,
+   "error": null,
+   "sample_rate": 48000
+  }
+ ],
+ "metrics": {
+  "load_sec": 44.6,
+  "precision": "fp32",
+  "warmup_latency_sec": 4.589,
+  "gpu_mem_peak_mib_smoke": 7363
+ },
+ "errors": [],
+ "engine": {
+  "torch": "2.11.0+cu130",
+  "cuda": "13.0",
+  "transformers": "5.27.0"
+ },
+ "watermark_ready": true,
+ "finished_at": "2026-12-10T14:38:33+09:00",
+ "air_run_id": "785804343632134",
+ "extra_dependencies": [
+  "transformers==5.27.0 (upstream requires >=5.12.1; AI v6 ships 5.8.1)",
+  "dacvae @ 414c207 (--no-deps; codec)",
+  "silentcipher @ d46d7d0 (--no-deps; watermark)",
+  "descript-audiotools==0.7.2, argbind==0.3.9 (--no-deps; imported by dacvae)",
+  "tensorboard==2.20.0 (audiotools imports torch.utils.tensorboard; newer tensorboard needs protobuf>6.33.5)",
+  "audiotools/silentcipher runtime deps skipped by pip if present: julius, ffmpy, flatten-dict, importlib-resources, pyloudnorm, randomname, markdown2, rich, pystoi, torch-stoi, docstring-parser, pydub, pyaml, flask, matplotlib, librosa"
+ ],
+ "unchanged_from_image": {
+  "torch": "2.11.0+cu130",
+  "torchaudio": "2.11.0+cu130",
+  "numpy": "2.3.4",
+  "protobuf": "6.33.5",
+  "mlflow-skinny": "3.13.0",
+  "databricks-sdk": "0.122.0",
+  "sentencepiece": "0.2.1"
+ },
+ "workarounds": [
+  "torchaudio 2.11 needs TorchCodec to read files (not installed); common/core.py re-raises its ImportError as RuntimeError so upstream's soundfile fallback reads the reference/continuation WAV"
+ ],
+ "previous_attempts": [
+  {
+   "air_run_id": "31962233116654",
+   "result": "FAIL",
+   "cause": "ModuleNotFoundError: tensorboard (audiotools import)"
+  },
+  {
+   "air_run_id": "381611271487807",
+   "result": "FAIL",
+   "cause": "protobuf gencode 6.33.6 (latest tensorboard) vs runtime 6.33.5"
+  },
+  {
+   "air_run_id": "292392561057044",
+   "result": "PARTIAL",
+   "cause": "voice_clone / continuation: torchaudio.load needs TorchCodec (3/5 PASS; benchmark complete)"
+  }
+ ]
+}

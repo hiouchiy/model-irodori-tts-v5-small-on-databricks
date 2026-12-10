@@ -1,0 +1,83 @@
+{
+ "conditions": {
+  "gpu": "NVIDIA A10G, 23028 MiB, 595.91.07",
+  "precision": "fp32",
+  "texts": 12,
+  "chars_per_text": [
+   31,
+   29,
+   29,
+   28,
+   28,
+   29,
+   29,
+   30,
+   28,
+   28,
+   29,
+   28
+  ],
+  "params": {
+   "voice_caption": "落ち着いた響きの、澄んだ声の大人の女性。",
+   "style_caption": "落ち着いたナレーション。一定のペースで、明瞭に話す。",
+   "seed": 42
+  },
+  "mode": "batched synthesize_batch (runtime is single-stream)"
+ },
+ "levels": [
+  {
+   "concurrency": 1,
+   "requests": 12,
+   "errors": 0,
+   "error_rate": 0.0,
+   "wall_sec": 20.3,
+   "req_per_sec": 0.591,
+   "latency_p50_sec": 1.418,
+   "latency_p95_sec": 1.437,
+   "audio_sec_total": 66.2,
+   "rtfx": 3.26,
+   "gpu_mem_peak_mib": 7413
+  },
+  {
+   "concurrency": 4,
+   "requests": 12,
+   "errors": 0,
+   "error_rate": 0.0,
+   "wall_sec": 9.27,
+   "req_per_sec": 1.295,
+   "latency_p50_sec": 3.09,
+   "latency_p95_sec": 3.118,
+   "audio_sec_total": 66.2,
+   "rtfx": 7.14,
+   "gpu_mem_peak_mib": 7412
+  },
+  {
+   "concurrency": 16,
+   "requests": 16,
+   "errors": 0,
+   "error_rate": 0.0,
+   "wall_sec": 11.36,
+   "req_per_sec": 1.409,
+   "latency_p50_sec": 11.323,
+   "latency_p95_sec": 11.323,
+   "audio_sec_total": 88.8,
+   "rtfx": 7.82,
+   "gpu_mem_peak_mib": 8084
+  }
+ ],
+ "asr_cer_mean_c1": 0.0189,
+ "asr_cer_note": "whisper-large-v3-turbo の書き起こしと原文の CER（品質の目安。ASR 自体の誤りを含む）",
+ "air_run_id": "785804343632134",
+ "environment": "databricks_ai_v6",
+ "engine": {
+  "torch": "2.11.0+cu130",
+  "cuda": "13.0",
+  "transformers": "5.27.0"
+ },
+ "measured_at": "2026-12-10T14:38:33+09:00",
+ "notes": [
+  "concurrency N = 1 回の synthesize_batch に N 件をまとめて投入（runtime は内部ロックで逐次処理のため）",
+  "concurrency 1 の wall_sec / req_per_sec / rtfx には、各出力を whisper で書き起こす時間（CER 計測）が含まれる。latency_p50/p95 は合成のみ",
+  "concurrency 16 は 16 件を 1 バッチで 1 回だけ実行したため、p50 と p95 は同じ値"
+ ]
+}
