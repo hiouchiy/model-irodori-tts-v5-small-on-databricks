@@ -4,6 +4,8 @@
 
 個人の検証結果であり、所属組織の公式見解やサポートを示すものではありません。
 
+> **使い方ガイド:** プロンプト（本文・タグ・caption）の書き方、英字・数字・記号・難読漢字の書き換え、長い音声と続き生成のコツを、約 2,900 本の実測サンプルつきでまとめました → [guide/IRODORI_V5_GUIDE.md](guide/IRODORI_V5_GUIDE.md)
+
 ## 検証結果
 
 | 項目 | AI Runtime（A10G x1） | Model Serving（GPU_MEDIUM） |

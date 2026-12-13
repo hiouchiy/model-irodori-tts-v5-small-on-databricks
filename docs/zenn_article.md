@@ -2,7 +2,7 @@
 title: "日本語TTS Irodori-TTS v5をDatabricksのサーバーレスGPUで動かしてみた"
 emoji: "🧪"
 type: "tech"
-topics: ["databricks", "tts", "irodoritts", "python", "mlflow"]
+topics: ["databricks", "tts", "irodoritts", "python", "音声合成"]
 published: false
 ---
 
@@ -16,7 +16,7 @@ published: false
 
 - AI Runtime（サーバーレス GPU）の A10 1 枚で、どのくらいの速さで合成できるか
 - 最新の Databricks AI 環境に、何を足せば動くか
-- Model Serving のエンドポイントにどう載せたか、そこで何が起きたか
+- 参照音声 1 本から、普通・笑い・怒鳴りなどの感情をどこまで演じ分けられるか
 
 ## Irodori-TTS v5 の概要
 
@@ -33,7 +33,7 @@ v4 からは、caption が「誰が話すか」と「どう話すか」の 2 つ
 | 日付 | 2026-12-10 |
 | GPU | AI Runtime: NVIDIA A10G x1（`GPU_1xA10`） |
 | 環境 | Databricks AI 環境 `databricks_ai_v6`（torch 2.11.0+cu130） |
-| モデル | `Aratako/Irodori-TTS-v5-Small` @ `3cb234a8`、コード @ `8761685d` |
+| モデル | `Aratako/Irodori-TTS-v5-Small` @ `3cb234a8`、コード @ `8761685d`（感情の検証のみ `671c62b0`） |
 | 精度 | fp32 |
 
 最新の AI 環境には、torch、torchaudio、MLflow、databricks-sdk などが最初から入っています。今回 torch と CUDA 周りは一切入れ替えていません。足したのは次のものだけです。
@@ -85,27 +85,6 @@ res = rt.synthesize(SamplingRequest(
 
 5 件とも書き起こしは原文と一致しました。ただし CER は「読み間違いがないか」の目安にすぎません。声質や感情表現が指示どおりかは、自分の耳で確かめてください。GPU メモリのピークは約 7.4 GB で、A10 の 24 GB には十分な余裕があります。
 
-## Model Serving にデプロイする
-
-TTS は vLLM の OpenAI 互換サーバーに載らないので、MLflow の PyFunc として登録しました。リクエストは `params_json` という JSON 文字列 1 列にまとめ、上流の `SamplingRequest` の項目をそのまま渡せるようにしています。
-
-登録には `env_pack="databricks_model_serving"` を使います。AI Runtime の run の環境をそのままエンドポイントに持ち込むので、Serving 側で torch などを組み直す必要がありません。
-
-```python
-info = mlflow.pyfunc.log_model(name="irodori_tts_v5_small", python_model="serving/irodori_pyfunc.py",
-                               artifacts={"hf_cache": bundle_dir}, code_paths=[...])
-mlflow.register_model(info.model_uri, uc_model,
-                      env_pack=EnvPackConfig(name="databricks_model_serving", install_dependencies=False))
-```
-
-重みは artifact として同梱しました。理由は「ハマりどころ」で説明します。
-
-結果から書くと、**エンドポイントは起動しませんでした**。GPU_MEDIUM（A10）で 3 回作成し、3 回とも served entity が `DEPLOYMENT_ABORTED`、メッセージは「リソースが時間内に確保できなかった」でした。1 回目は「Uploading model artifacts」から「Provisioning resources for served entities.」に進んだまま、62 分後に失敗しています。replica のログは空で、モデルサーバーは一度も起動していません。
-
-過去に別のモデルで「AI 環境の run から env_pack で log したモデルだけが起動しない」という事象を見ていたので、3 回目は environment 4（torch 2.10 に入れ替え）で log したモデルも試しました。結果は同じでした。つまり今回の失敗は、モデルや環境の違いではなく、GPU を確保する段階で起きています。同じ日に同じワークスペースで検証した別のモデルも、GPU_MEDIUM の確保で同じ失敗をしていました。製品の不具合とは断定できず、時間帯やワークスペースの GPU の空き状況による可能性が高いと考えています。
-
-なお、登録したモデルそのものは、Hub にアクセスしない別プロセスで読み込み、音声を生成できることを登録前に確かめています。
-
 ## ハマりどころと回避策
 
 ### tensorboard と protobuf
@@ -117,7 +96,56 @@ codec の dacvae が読み込む descript-audiotools は、import した時点�
 ### Hugging Face の匿名ダウンロード上限
 検証中、AI Runtime のログに「この IP から未ログインで大量にダウンロードされているので、上限に達すると制限する」という警告が出ました。サーバーレス GPU の送信元 IP はほかの利用者と共有されることがあるので、トークンなしのダウンロードはいつ制限されてもおかしくありません。
 
-そこで Serving のモデルには、モデル・codec・透かしモデルを固定した版で取得し、合計約 5.25 GB を artifact として同梱しました。エンドポイントは `HF_HUB_OFFLINE=1` で読み込みます。登録の前に、空のキャッシュとオフライン設定の別プロセスでモデルを読み込み、音声が生成できることを確かめています。透かしの SilentCipher は、実行時に Hub から自分のモデルを取りに行くので、同梱から漏れやすい点に注意が必要です。
+そこで、モデル・codec・透かしモデルを固定した版で一度だけ取得し、Unity Catalog の Volume に置くようにしました。2 回目以降のジョブは Volume から展開し、`HF_HUB_OFFLINE=1` で読み込みます。Hub に一切アクセスしないので、制限を気にせず何十回でもジョブを回せます。透かしの SilentCipher は、実行時に Hub から自分のモデルを取りに行くので、キャッシュから漏れやすい点に注意が必要です。
+
+## 参照音声 1 本で感情を演じ分ける
+
+声のクローンは、参照音声の声質だけでなく話し方も引き継ぎます。では、落ち着いた声の参照音声から、笑い声や怒鳴り声まで作れるでしょうか。デモ用に用意した架空の人物（50 代の男性会社員という設定）の、落ち着いた声の約 7 秒の見本を参照音声にして試しました。
+
+生成した音声は、動画にまとめました。この章の表と同じ順番で、参照音声、7 つの感情、怒鳴りの聴き比べを流しています。
+
+@[youtube](pk6t6tO-Wx4)
+
+### 書き方
+
+感情は、本文の先頭と途中に書くタグで指定しました。Voice caption は参照音声と同時に使えないので、声質は参照音声に任せ、話し方はタグで変えます。
+
+| 感情 | 本文 |
+|---|---|
+| 普通 | `[calm, matter-of-fact]本日のセキュリティ点検の結果をお伝えします。大きな問題は見つかりませんでした。` |
+| 笑い | `[laughing]あははは![laughing through speech]いやあ、まさかそんな理由だったとはね。[soft breathy chuckle][amused, smiling tone]……はあ、笑った。` |
+| 喜び | `[cheerful, energetic]やった!監査、一発で通ったぞ![breathy chuckle]みんな、本当によくやってくれた。` |
+| 怒鳴り | `[furious, shouting]<forceful>ふざけるな!</forceful>[sharp inhale]<forceful>誰の権限でこのエージェントを本番につないだんだ!</forceful>` |
+| 低く怒る | `[low, menacing]……もう一度だけ聞く。[pause]誰の権限で、動かしたんだ。` |
+| 悲しみ | `[tearful, trembling]すまない……[shaky inhale]私が、もっと早く気づいていれば……` |
+| くつろぎ | `[relaxed, conversational]まあ、今日くらいはのんびりしようか。[soft breathy chuckle]たまにはね。` |
+
+感情の強いものは、参照音声に寄せる強さ `cfg_scale_speaker` を既定の 5 と、弱めの 3 の 2 通りで作りました。seed を固定して各 4 本ずつ、合計 52 本です。
+
+### 結果
+
+生成した音声について、声の高さ（基本周波数の中央値）、参照音声との声の似かた（WavLM の話者埋め込みのコサイン類似度）、書き起こしを測りました。参照音声の声の高さは約 118 Hz です。
+
+| 感情 | 声の高さ | 声の似かた | 書き起こし |
+|---|---|---|---|
+| 普通 | 99〜105 Hz | 0.95〜0.97 | 原文どおり |
+| 笑い | 150〜177 Hz | 0.95〜0.96 | 「あははは」「はは」と笑い声が入る |
+| 喜び | 148〜163 Hz | 0.97〜0.98 | 原文どおり |
+| 怒鳴り（既定の 5） | 181〜229 Hz | 0.95〜0.99 | 原文どおり |
+| 怒鳴り（3） | 227〜299 Hz | 0.92〜0.97 | 原文どおり |
+| 低く怒る | 107〜118 Hz | 約 0.97 | 原文どおり |
+| 悲しみ | 205〜279 Hz | 0.90〜0.95 | 原文どおり |
+| くつろぎ | 116〜143 Hz | 0.92〜0.95 | 原文どおり |
+
+落ち着いた参照音声からでも、タグだけで声の高さや抑揚が数値ではっきり変わりました。怒鳴りでは声の高さが参照音声の 2 倍前後まで上がり、それでも声の似かたは 0.9 以上を保っています。気づいた点は次のとおりです。
+
+- **激しい感情は `cfg_scale_speaker` を下げる:** 3 にすると参照音声の落ち着いた話し方に引っ張られにくくなり、怒鳴りがいちばん激しくなりました。その分、声の似かたは少し下がります。
+- **怒鳴りに Style caption を足すと弱くなる:** 「激しく怒鳴る。大きな声で、力強く、早口に詰め寄る。」を足した版は、声の高さが 150〜177 Hz にとどまりました。タグだけのほうが強く出ます。
+- **笑いは本数を多めに作る:** 4 本のうち 1 本は笑い声がほとんど入らず、声の高さも外れていました。笑い声の量は seed によってばらつくので、何本か作って選ぶのが確実です。
+- **悲しみは声質が離れやすい:** 涙声で声が高く揺れるため、ほかの感情より参照音声から離れやすくなります。`cfg_scale_speaker` を 3 にすると、似かたは 0.84〜0.91 まで下がりました。
+- **`[笑い]` のような日本語のタグは使わない:** 別の検証で、日本語で書いたタグは本文として読み上げられました。タグは英語で書きます。
+
+声の大きさは、参照音声に合わせて出力の音量がそろう傾向があり、数値では比べられませんでした。怒鳴りの迫力は耳で確かめてください。
 
 ## 計測結果のまとめ
 
@@ -131,10 +159,33 @@ AI Runtime（A10G x1、fp32、`databricks_ai_v6`）で、30〜40 字の日本語
 
 件数 1 の req/s と RTFx には、CER を測るための書き起こし時間も含まれます。バッチを 4 件にするとスループットは約 2 倍になり、16 件ではほとんど伸びませんでした。A10 では 4〜8 件あたりが目安になりそうです。12 文の書き起こし CER の平均は 1.9% でした。
 
-Model Serving は、エンドポイントが READY にならなかったため計測できていません。
-
 ## まとめ
 
-Irodori-TTS v5-Small は、最新の Databricks AI 環境の A10 1 枚で、torch を入れ替えずに動きました。Model Serving は GPU の確保に失敗して起動まで確認できなかったので、再挑戦の結果は別途追記する予定です。1 文あたり約 1.4 秒、リアルタイムの 3 倍以上の速さで合成でき、声の設計・クローン・continuation のどれも書き起こしは原文と一致しました。
+Irodori-TTS v5-Small は、最新の Databricks AI 環境の A10 1 枚で、torch を入れ替えずに動きました。1 文あたり約 1.4 秒、リアルタイムの 3 倍以上の速さで合成でき、声の設計・クローン・continuation のどれも書き起こしは原文と一致しました。落ち着いた声の参照音声 1 本からでも、タグを書くだけで笑い・喜び・怒鳴り・悲しみまで演じ分けられます。
 
-日本語の音声エージェントの読み上げや、資料のナレーション生成に向いていそうです。一方で、声質や感情表現の品質、長い文章を continuation でつないだときの自然さ、業務で使う専門用語の読みは、まだ確かめていません。声のクローンを使うときは、本人の同意を得たうえで利用してください。
+日本語の音声エージェントの読み上げや、資料のナレーション、デモ動画のキャラクターの声に向いていそうです。声のクローンを使うときは、本人の同意を得たうえで利用してください。
+
+## 今後の TODO
+
+- Model Serving のエンドポイントで公開し、REST から呼べるようにしてみたい
+- 60 秒を超える長い文章を continuation でつなぐコツと、英字・数字・難読漢字の読みを直す前処理を、別の記事にまとめたい
+
+## 参考リンク
+
+### Irodori-TTS と関連モデル
+- [Aratako/Irodori-TTS-v5-Small（Model Card）](https://huggingface.co/Aratako/Irodori-TTS-v5-Small)
+- [Aratako/Irodori-TTS（推論コード、GitHub）](https://github.com/Aratako/Irodori-TTS)
+- [Aratako/Semantic-DACVAE-Japanese-32dim（codec）](https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim)
+- [facebookresearch/dacvae（codec のコード）](https://github.com/facebookresearch/dacvae)
+- [SesameAILabs/silentcipher（透かし）](https://github.com/SesameAILabs/silentcipher)
+
+### Databricks のドキュメント
+- [AI Runtime](https://docs.databricks.com/aws/en/machine-learning/ai-runtime)
+- [Use the Databricks CLI with AI Runtime（`databricks air run` と YAML）](https://docs.databricks.com/aws/en/machine-learning/ai-runtime/connecting/cli/)
+- [Set up your AI Runtime environment（Standard と AI 環境）](https://docs.databricks.com/aws/en/machine-learning/ai-runtime/develop-workloads/environment)
+- [AI Runtime environment version 6（同梱ライブラリの一覧）](https://docs.databricks.com/aws/en/release-notes/serverless/environment-version/six-gpu)
+- [What are Unity Catalog volumes?](https://docs.databricks.com/aws/en/volumes/)
+
+### 評価に使ったモデル
+- [openai/whisper-large-v3-turbo（書き起こし）](https://huggingface.co/openai/whisper-large-v3-turbo)
+- [microsoft/wavlm-base-plus-sv（声の似かた）](https://huggingface.co/microsoft/wavlm-base-plus-sv)

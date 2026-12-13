@@ -1,0 +1,32 @@
+# Experiments for the Irodori-TTS v5 prompt guide (guide/IRODORI_V5_GUIDE.md) on AI Runtime (A10 x1).
+# Run from the repo root, first the cache, then the groups (they can run in parallel):
+#   databricks air run -f air/guide.yaml -p <profile> \
+#     --override env_variables.GROUP=cache \
+#     --override env_variables.CACHE_DIR=/Volumes/<catalog>/<schema>/<volume>/irodori_tts_v5/guide_cache \
+#     --override env_variables.OUT_DIR=/Volumes/<catalog>/<schema>/<volume>/irodori_tts_v5/guide_runs/<run>
+#   ... GROUP=readA | readB | tags | voice | long | params | params2
+experiment_name: irodori-tts-v5-guide
+compute:
+  num_accelerators: 1
+  accelerator_type: GPU_1xA10
+environment:
+  version: databricks_ai_v6   # Databricks AI environment v6 (pinned explicitly; omitting it selects Standard)
+code_source:
+  root_path: ..
+  include_paths: [common/core.py, common/install.sh, guide/exp/run.py, guide/exp/cases.py, guide/irodori_text_prep.py]
+command: |
+  set -euo pipefail
+  echo "ENVIRONMENT=databricks_ai_v6 GROUP=$GROUP"
+  nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
+  bash "$CODE_SOURCE_PATH/common/install.sh"
+  python "$CODE_SOURCE_PATH/guide/exp/run.py"
+env_variables:
+  HF_HUB_ENABLE_HF_TRANSFER: "0"   # the image presets 1 without hf_transfer installed
+  HF_XET_HIGH_PERFORMANCE: "1"
+  UPSTREAM_SHA: "671c62b078acc6477662488d12da8e5814029e45"         # Irodori-TTS main 2026-12-10 (adds predict_seconds); weights unchanged
+  GROUP: "cache"
+  CACHE_DIR: ""
+  OUT_DIR: ""
+  GEN_BUDGET_MIN: "60"
+max_retries: 0
+timeout_minutes: 90

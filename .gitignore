@@ -7,3 +7,6 @@ __pycache__/
 outputs/
 .env
 .DS_Store
+
+# guide experiment audio (kept locally and on the UC Volume, ~1 GB)
+guide/samples/*/wav/
